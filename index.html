@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PhonoForge — Culture-Driven Name Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Overpass+Mono:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050509;--s1:#0b0b14;--s2:#10101e;--brd:#1a1a30;--tx:#cdc9bc;--dim:#4a4760;--gold:#c49a4e;--gold2:#a07830;--red:#c45040;--grn:#38b090;--blue:#4898c8;--purple:#8860c0;--pink:#c06088}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--tx);font-family:'Libre Baskerville',Georgia,serif;min-height:100vh}
+.app{max-width:1200px;margin:0 auto;padding:32px 20px 60px}
+header{text-align:center;margin-bottom:36px}
+h1{font-size:2.1rem;font-weight:400;letter-spacing:.04em;color:var(--gold);margin-bottom:4px}
+header .sub{font-family:'Overpass Mono',monospace;font-size:.72rem;color:var(--dim);max-width:640px;margin:0 auto;line-height:1.7}
+.mono{font-family:'Overpass Mono',monospace}
+
+/* Panels */
+.panel{background:var(--s1);border:1px solid var(--brd);border-radius:10px;padding:22px 24px;margin-bottom:24px}
+.panel h2{font-size:1.05rem;font-weight:400;letter-spacing:.03em;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.panel h2 .badge{font-family:'Overpass Mono',monospace;font-size:.55rem;background:var(--gold2);color:var(--bg);padding:2px 8px;border-radius:3px;text-transform:uppercase;letter-spacing:.1em}
+
+/* Grid layouts */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+@media(max-width:800px){.g2,.g3{grid-template-columns:1fr}}
+
+/* Controls */
+.ctrl-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.ctrl-col{display:flex;flex-direction:column;gap:4px}
+.ctrl-col label,.lbl{font-family:'Overpass Mono',monospace;font-size:.6rem;text-transform:uppercase;letter-spacing:.11em;color:var(--dim)}
+select{background:var(--bg);border:1px solid var(--brd);color:var(--tx);padding:5px 10px;border-radius:4px;font-family:'Overpass Mono',monospace;font-size:.72rem}
+input[type=range]{-webkit-appearance:none;width:100%;height:5px;border-radius:3px;outline:none;background:var(--brd)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;cursor:pointer;border:2px solid var(--bg);background:var(--tx)}
+.slider-wrap{flex:1;min-width:140px}
+
+/* Toggle */
+.tog{display:flex;align-items:center;gap:7px;font-family:'Overpass Mono',monospace;font-size:.7rem;color:var(--dim);cursor:pointer;user-select:none}
+.tog input{display:none}
+.tog .tk{width:32px;height:18px;border-radius:9px;background:var(--brd);position:relative;transition:background .2s}
+.tog .tk::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--dim);transition:all .2s}
+.tog input:checked+.tk{background:var(--grn)}.tog input:checked+.tk::after{left:16px;background:#fff}
+.btn{background:var(--gold2);color:var(--bg);border:none;padding:8px 22px;font-family:'Overpass Mono',monospace;font-size:.74rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;border-radius:5px;cursor:pointer;transition:all .2s}
+.btn:hover{background:var(--gold);transform:translateY(-1px)}
+.btn-sm{padding:5px 14px;font-size:.65rem}
+
+/* Place toggles */
+.place-grid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.place-btn{background:var(--bg);border:1px solid var(--brd);color:var(--dim);padding:5px 12px;border-radius:4px;font-family:'Overpass Mono',monospace;font-size:.65rem;cursor:pointer;transition:all .2s}
+.place-btn.on{border-color:var(--gold);color:var(--gold);background:rgba(196,154,78,.08)}
+.place-btn:hover{border-color:var(--gold)}
+
+/* Inventory display */
+.inv-grid{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.inv-ph{background:var(--bg);border:1px solid var(--brd);border-radius:4px;padding:4px 10px;font-family:'Overpass Mono',monospace;font-size:.8rem;transition:all .2s}
+.inv-ph.c{border-color:rgba(72,152,200,.3);color:var(--blue)}
+.inv-ph.v{border-color:rgba(196,154,78,.3);color:var(--gold)}
+.inv-ph.vr{border-color:rgba(192,96,136,.3);color:var(--pink)}
+
+/* Heatmap */
+.heatmap-wrap{overflow-x:auto;margin-top:8px}
+.heatmap{border-collapse:collapse;font-family:'Overpass Mono',monospace;font-size:.6rem}
+.heatmap th,.heatmap td{width:32px;height:26px;text-align:center;border:1px solid #0a0a16}
+.heatmap th{background:var(--s2);color:var(--dim);font-weight:400;font-size:.55rem}
+.heatmap td{cursor:default;color:rgba(255,255,255,.5);font-size:.55rem}
+
+/* Vowel space canvas */
+.vs-wrap{position:relative;display:flex;justify-content:center;margin-top:8px}
+.vs-wrap canvas{border-radius:6px}
+
+/* Name output */
+.names{display:grid;grid-template-columns:1fr;gap:7px}
+.name-card{background:var(--s1);border:1px solid var(--brd);border-radius:7px;padding:12px 16px;display:grid;grid-template-columns:160px 1fr 70px 50px;align-items:center;gap:10px;cursor:pointer;transition:border-color .2s,transform .12s}
+.name-card:hover{border-color:var(--gold);transform:translateX(3px)}
+.nc-name{font-size:1.2rem;font-weight:400;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nc-ipa{font-family:'Overpass Mono',monospace;font-size:.6rem;color:var(--dim);margin-top:2px}
+.nc-arc{height:44px;overflow:hidden}.nc-arc canvas{width:100%;height:100%}
+.nc-son{display:flex;gap:1px;align-items:flex-end;height:100%;justify-content:center}
+.nc-son .bar{width:4px;border-radius:2px 2px 0 0;min-height:2px}
+.nc-score{font-family:'Overpass Mono',monospace;font-size:.75rem;font-weight:600;text-align:right}
+
+/* Stats */
+.stats{display:flex;gap:20px;justify-content:center;margin-bottom:22px;flex-wrap:wrap}
+.st{text-align:center;font-family:'Overpass Mono',monospace}
+.st .v{font-size:1.35rem;font-weight:600;font-family:'Libre Baskerville',serif}
+.st .l{font-size:.55rem;color:var(--dim);text-transform:uppercase;letter-spacing:.1em;margin-top:1px}
+
+.legend{display:flex;gap:14px;justify-content:center;margin-bottom:16px;font-family:'Overpass Mono',monospace;font-size:.58rem;color:var(--dim);flex-wrap:wrap}
+.legend .li{display:flex;align-items:center;gap:3px}.legend .dot{width:7px;height:7px;border-radius:2px}
+
+/* Divider */
+.divider{border:none;border-top:1px solid var(--brd);margin:32px 0}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <h1>PhonoForge</h1>
+  <p class="sub">Generate a typologically plausible phoneme inventory, then forge names using sonority sequencing, syllable contact, and articulatory distance weighting.</p>
+</header>
+
+<!-- ============ PHASE 1: INVENTORY ============ -->
+<div class="panel">
+  <h2>Phoneme Inventory <span class="badge">Phase 1</span></h2>
+  <p class="lbl" style="margin-bottom:10px">Select anchor places of articulation — the co-occurrence matrix fills in the rest</p>
+  <div class="place-grid" id="placeGrid"></div>
+
+  <div class="g2">
+    <div>
+      <div class="ctrl-row">
+        <div class="ctrl-col"><label>Consonant count</label><select id="cCount"><option>8</option><option>12</option><option selected>16</option><option>20</option><option>24</option></select></div>
+        <div class="ctrl-col"><label>Vowel count</label><select id="vCount"><option>3</option><option selected>5</option><option>7</option><option>9</option></select></div>
+        <div class="ctrl-col"><label>Density</label>
+          <div class="slider-wrap"><input type="range" id="densitySlider" min="0" max="100" value="50"></div>
+        </div>
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-col"><label>Exoticism</label>
+          <div class="slider-wrap"><input type="range" id="exoticSlider" min="0" max="100" value="20"></div>
+        </div>
+        <label class="tog"><input type="checkbox" id="harmonyChk"><span class="tk"></span>Vowel harmony</label>
+        <button class="btn" onclick="generateInventory()">Build Inventory</button>
+      </div>
+      <div style="margin-top:12px">
+        <p class="lbl">Consonants</p>
+        <div class="inv-grid" id="cInv"></div>
+        <p class="lbl" style="margin-top:10px">Vowels <span id="vHarmonyTag" style="color:var(--purple);display:none"> — harmony active</span></p>
+        <div class="inv-grid" id="vInv"></div>
+      </div>
+    </div>
+    <div>
+      <p class="lbl">Co-occurrence Heatmap</p>
+      <div class="heatmap-wrap" id="heatmapWrap"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PHASE 2: NAME GENERATION ============ -->
+<hr class="divider">
+<div class="panel">
+  <h2>Name Generation <span class="badge">Phase 2</span></h2>
+  <div class="ctrl-row">
+    <div class="ctrl-col"><label>Smoothness</label><div class="mono" id="smRead" style="font-size:.78rem;font-weight:600;color:var(--dim)">0.0</div></div>
+    <div class="slider-wrap"><input type="range" id="smoothSlider" min="-100" max="100" value="0" style="background:linear-gradient(90deg,var(--red),var(--dim) 50%,var(--grn))"></div>
+    <div class="ctrl-col"><label>Count</label><select id="nameCount"><option>8</option><option selected>12</option><option>18</option><option>24</option></select></div>
+    <div class="ctrl-col"><label>Syllables</label><div style="display:flex;gap:3px;align-items:center"><select id="minSyl"><option>1</option><option selected>2</option><option>3</option></select><span class="dim" style="font-size:.6rem">–</span><select id="maxSyl"><option>2</option><option selected>3</option><option>4</option></select></div></div>
+    <div class="ctrl-col"><label>Clusters</label><select id="clusterSel"><option value="0">None</option><option value="0.15" selected>Some</option><option value="0.30">Many</option></select></div>
+    <label class="tog"><input type="checkbox" id="devoiceChk" checked><span class="tk"></span>Final devoicing</label>
+    <button class="btn" onclick="generateNames()">Generate Names</button>
+  </div>
+</div>
+
+<div class="legend">
+  <div class="li"><div class="dot" style="background:var(--red)"></div> Stops</div>
+  <div class="li"><div class="dot" style="background:#c07840"></div> Fric</div>
+  <div class="li"><div class="dot" style="background:var(--blue)"></div> Nasals</div>
+  <div class="li"><div class="dot" style="background:var(--grn)"></div> Liq/Glides</div>
+  <div class="li"><div class="dot" style="background:var(--gold)"></div> Vowels</div>
+</div>
+<div class="stats" id="stats"></div>
+<div class="names" id="namesArea"></div>
+</div>
+
+<script>
+// ================================================================
+// FULL PHONEME DATABASE
+// ================================================================
+const ALL_PLACES=['bilabial','labiodental','dental','alveolar','postalveolar','retroflex','palatal','velar','uvular','pharyngeal','glottal'];
+const PH={};
+function _p(s,pl,mn,v,vow){PH[s]={symbol:s,place:pl,manner:mn,voiced:v,vowel:!!vow};}
+// Full IPA consonant set
+_p('p','bilabial','stop',false);_p('b','bilabial','stop',true);
+_p('t','alveolar','stop',false);_p('d','alveolar','stop',true);
+_p('ʈ','retroflex','stop',false);_p('ɖ','retroflex','stop',true);
+_p('c','palatal','stop',false);_p('ɟ','palatal','stop',true);
+_p('k','velar','stop',false);_p('ɡ','velar','stop',true);
+_p('q','uvular','stop',false);_p('ɢ','uvular','stop',true);
+_p('ʔ','glottal','stop',false);
+_p('tʃ','postalveolar','affricate',false);_p('dʒ','postalveolar','affricate',true);
+_p('ts','alveolar','affricate',false);_p('dz','alveolar','affricate',true);
+_p('ɸ','bilabial','fricative',false);_p('β','bilabial','fricative',true);
+_p('f','labiodental','fricative',false);_p('v','labiodental','fricative',true);
+_p('θ','dental','fricative',false);_p('ð','dental','fricative',true);
+_p('s','alveolar','fricative',false);_p('z','alveolar','fricative',true);
+_p('ʃ','postalveolar','fricative',false);_p('ʒ','postalveolar','fricative',true);
+_p('ʂ','retroflex','fricative',false);_p('ʐ','retroflex','fricative',true);
+_p('ç','palatal','fricative',false);_p('ʝ','palatal','fricative',true);
+_p('x','velar','fricative',false);_p('ɣ','velar','fricative',true);
+_p('χ','uvular','fricative',false);_p('ʁ','uvular','fricative',true);
+_p('ħ','pharyngeal','fricative',false);_p('ʕ','pharyngeal','fricative',true);
+_p('h','glottal','fricative',false);_p('ɦ','glottal','fricative',true);
+_p('m','bilabial','nasal',true);_p('ɱ','labiodental','nasal',true);
+_p('n','alveolar','nasal',true);_p('ɳ','retroflex','nasal',true);
+_p('ɲ','palatal','nasal',true);_p('ŋ','velar','nasal',true);_p('ɴ','uvular','nasal',true);
+_p('r','alveolar','trill',true);_p('ʀ','uvular','trill',true);
+_p('ɾ','alveolar','tap',true);_p('ɽ','retroflex','tap',true);
+_p('l','alveolar','lateral',true);_p('ɭ','retroflex','lateral',true);
+_p('ʎ','palatal','lateral',true);_p('ʟ','velar','lateral',true);
+_p('ɹ','alveolar','approximant',true);_p('ɻ','retroflex','approximant',true);
+_p('j','palatal','approximant',true);_p('w','velar','approximant',true);
+
+// Vowels with F1xF2 coordinates (x=back 0..1, y=open 0..1)
+const ALL_VOWELS_DATA=[
+  {s:'i',x:0,y:0,r:false,n:'close front'},{s:'y',x:0,y:0,r:true,n:'close front rounded'},
+  {s:'ɨ',x:.5,y:0,r:false,n:'close central'},{s:'ʉ',x:.5,y:0,r:true,n:'close central rounded'},
+  {s:'ɯ',x:1,y:0,r:false,n:'close back'},{s:'u',x:1,y:0,r:true,n:'close back rounded'},
+  {s:'ɪ',x:.15,y:.2,r:false,n:'near-close front'},{s:'ʊ',x:.85,y:.2,r:true,n:'near-close back rounded'},
+  {s:'e',x:0,y:.35,r:false,n:'close-mid front'},{s:'ø',x:0,y:.35,r:true,n:'close-mid front rounded'},
+  {s:'ə',x:.5,y:.5,r:false,n:'mid central'},{s:'o',x:1,y:.35,r:true,n:'close-mid back rounded'},
+  {s:'ɛ',x:0,y:.6,r:false,n:'open-mid front'},{s:'œ',x:0,y:.6,r:true,n:'open-mid front rounded'},
+  {s:'ʌ',x:.7,y:.6,r:false,n:'open-mid back'},{s:'ɔ',x:1,y:.6,r:true,n:'open-mid back rounded'},
+  {s:'æ',x:.15,y:.8,r:false,n:'near-open front'},{s:'a',x:.3,y:1,r:false,n:'open front'},
+  {s:'ɑ',x:1,y:1,r:false,n:'open back'},{s:'ɒ',x:1,y:1,r:true,n:'open back rounded'},
+];
+ALL_VOWELS_DATA.forEach(v=>{PH[v.s]={symbol:v.s,place:v.x<.35?'palatal':v.x>.65?'velar':'velar',manner:'vowel',voiced:true,vowel:true,vx:v.x,vy:v.y,rounded:v.r};});
+
+// Spelling map
+const SPELL={"p":"p","b":"b","t":"t","d":"d","k":"k","ɡ":"g","q":"q","ʔ":"'","tʃ":"ch","dʒ":"j","ts":"ts","dz":"dz","ɸ":"ph","β":"bh","f":"f","v":"v","θ":"th","ð":"dh","s":"s","z":"z","ʃ":"sh","ʒ":"zh","ʂ":"sr","ʐ":"zr","ç":"ch","ʝ":"jh","x":"kh","ɣ":"gh","χ":"kh","ʁ":"rh","ħ":"hh","ʕ":"aa","h":"h","ɦ":"hh","m":"m","ɱ":"m","n":"n","ɳ":"n","ɲ":"ny","ŋ":"ng","ɴ":"ng","r":"r","ʀ":"r","ɾ":"r","ɽ":"r","l":"l","ɭ":"l","ʎ":"ly","ʟ":"l","ɹ":"r","ɻ":"r","j":"y","w":"w","c":"ky","ɟ":"gy","ʈ":"t","ɖ":"d","ɢ":"g","i":"ee","y":"ü","ɨ":"i","ʉ":"u","ɯ":"eu","u":"oo","ɪ":"i","ʊ":"u","e":"ay","ø":"ö","ə":"a","o":"oh","ɛ":"e","œ":"ö","ʌ":"u","ɔ":"o","æ":"a","a":"a","ɑ":"a","ɒ":"o"};
+
+// ================================================================
+// CO-OCCURRENCE MATRIX (approximated from PHOIBLE)
+// ================================================================
+// P(place B present | place A present) — rows=given, cols=probability
+const COOCCUR={};
+const PP=ALL_PLACES;
+const CO_RAW=[
+//         bilab  labdnt dental alveol postal retro  palat  velar  uvul   pharyn glott
+/*bilab*/ [1.00, 0.68, 0.42, 0.95, 0.55, 0.18, 0.38, 0.92, 0.15, 0.08, 0.72],
+/*labdn*/ [0.92, 1.00, 0.48, 0.96, 0.62, 0.22, 0.42, 0.90, 0.18, 0.10, 0.78],
+/*denta*/ [0.88, 0.52, 1.00, 0.90, 0.45, 0.15, 0.35, 0.88, 0.12, 0.08, 0.70],
+/*alveo*/ [0.90, 0.65, 0.40, 1.00, 0.52, 0.20, 0.40, 0.90, 0.14, 0.08, 0.74],
+/*posta*/ [0.88, 0.70, 0.38, 0.94, 1.00, 0.25, 0.48, 0.88, 0.18, 0.10, 0.75],
+/*retro*/ [0.85, 0.55, 0.30, 0.92, 0.58, 1.00, 0.52, 0.88, 0.22, 0.12, 0.68],
+/*palat*/ [0.82, 0.55, 0.32, 0.90, 0.55, 0.28, 1.00, 0.88, 0.20, 0.10, 0.65],
+/*velar*/ [0.90, 0.62, 0.38, 0.92, 0.50, 0.18, 0.38, 1.00, 0.22, 0.10, 0.72],
+/*uvula*/ [0.78, 0.55, 0.30, 0.85, 0.52, 0.30, 0.45, 0.92, 1.00, 0.35, 0.70],
+/*phary*/ [0.72, 0.52, 0.28, 0.82, 0.48, 0.25, 0.38, 0.85, 0.45, 1.00, 0.75],
+/*glott*/ [0.88, 0.65, 0.38, 0.92, 0.52, 0.18, 0.35, 0.88, 0.15, 0.10, 1.00],
+];
+PP.forEach((a,i)=>{COOCCUR[a]={};PP.forEach((b,j)=>{COOCCUR[a][b]=CO_RAW[i][j];});});
+
+// Typological frequency of each manner at each place (rough PHOIBLE-derived)
+const MANNER_AT_PLACE={};
+PP.forEach(p=>MANNER_AT_PLACE[p]={stop:.30,fricative:.25,affricate:.08,nasal:.18,trill:.04,tap:.04,lateral:.06,approximant:.05});
+// Overrides for realism
+MANNER_AT_PLACE.bilabial={stop:.35,fricative:.08,nasal:.30,trill:.03,tap:0,lateral:0,approximant:.02,affricate:0};
+MANNER_AT_PLACE.labiodental={stop:0,fricative:.45,nasal:.08,trill:0,tap:0,lateral:0,approximant:.05,affricate:0};
+MANNER_AT_PLACE.glottal={stop:.40,fricative:.50,nasal:0,trill:0,tap:0,lateral:0,approximant:0,affricate:0};
+MANNER_AT_PLACE.pharyngeal={stop:0,fricative:.80,nasal:0,trill:0,tap:0,lateral:0,approximant:0,affricate:0};
+
+// Vowel bias from consonant places
+const PLACE_V_BIAS={
+  bilabial:{front:0,back:.1,open:0,round:.15},
+  labiodental:{front:0,back:.05,open:0,round:.1},
+  dental:{front:.15,back:0,open:.05,round:0},
+  alveolar:{front:.1,back:0,open:0,round:0},
+  postalveolar:{front:.1,back:0,open:.05,round:.05},
+  retroflex:{front:0,back:.15,open:.1,round:0},
+  palatal:{front:.25,back:0,open:0,round:0},
+  velar:{front:0,back:.2,open:0,round:.1},
+  uvular:{front:0,back:.3,open:.2,round:0},
+  pharyngeal:{front:0,back:.2,open:.35,round:0},
+  glottal:{front:0,back:0,open:.1,round:0},
+};
+
+// ================================================================
+// IMPLICATIONAL UNIVERSALS (hard post-processing rules)
+// ================================================================
+// If the inventory contains the key, it MUST also contain all values
+const IMPLICATIONS={
+  'ŋ':['n'],       // velar nasal → alveolar nasal
+  'ɲ':['n'],       // palatal nasal → alveolar nasal
+  'ɴ':['ŋ','n'],   // uvular nasal → velar + alveolar nasal
+  'ɳ':['n'],       // retroflex nasal → alveolar nasal
+  'q':['k'],       // uvular stop → velar stop
+  'ɢ':['ɡ','q'],   // voiced uvular → voiceless uvular + velar
+  'b':['p'],       // voiced stop → voiceless counterpart
+  'd':['t'],
+  'ɡ':['k'],
+  'ɖ':['ʈ'],
+  'ɟ':['c'],
+  'dʒ':['tʃ'],
+  'dz':['ts'],
+  'ʒ':['ʃ'],
+  'z':['s'],
+  'ð':['θ'],
+  'ɣ':['x'],
+  'ʁ':['χ'],
+  'ʕ':['ħ'],
+  'ɦ':['h'],
+};
+
+function enforceUniversals(inv){
+  let changed=true;
+  while(changed){
+    changed=false;
+    for(const[seg,reqs]of Object.entries(IMPLICATIONS)){
+      if(inv.includes(seg)){
+        for(const req of reqs){
+          if(!inv.includes(req)&&PH[req]){inv.push(req);changed=true;}
+        }
+      }
+    }
+  }
+  return inv;
+}
+
+// ================================================================
+// CONSONANT INVENTORY GENERATION
+// ================================================================
+let currentC=[], currentV=[];
+
+function generateConsonantInventory(target,anchors,density,exoticism){
+  // Compute place weights from co-occurrence
+  const placeW={};
+  PP.forEach(p=>{
+    if(anchors.length===0){placeW[p]=0.5;return;}
+    let sum=0;anchors.forEach(a=>sum+=COOCCUR[a][p]);
+    placeW[p]=sum/anchors.length;
+  });
+
+  // Score every consonant
+  const allC=Object.values(PH).filter(p=>!p.vowel);
+  const scored=allC.map(ph=>{
+    const pw=placeW[ph.place]||0.1;
+    const mw=(MANNER_AT_PLACE[ph.place]||{})[ph.manner]||0.05;
+    // Typological score: common sounds score high
+    const typo=pw*mw;
+    // Exotic score: rare sounds get a boost when exoticism is high
+    const exotic=(1-typo)*exoticism*(.7+Math.random()*.6);
+    // Density: high density fills out the manner matrix at each place
+    const densityBonus=density*0.3;
+    const score=typo*(1-exoticism*.5)+exotic+densityBonus*mw;
+    return{...ph,score:score*(.7+Math.random()*.6)};
+  });
+
+  scored.sort((a,b)=>b.score-a.score);
+
+  // Greedy selection with diversity bonuses
+  const chosen=[];
+  const usedPlaces=new Set(), usedManners=new Set();
+
+  // Seed: one from each anchor
+  anchors.forEach(a=>{
+    const best=scored.find(s=>s.place===a&&!chosen.includes(s.symbol));
+    if(best){chosen.push(best.symbol);usedPlaces.add(best.place);usedManners.add(best.manner);}
+  });
+
+  for(const seg of scored){
+    if(chosen.length>=target)break;
+    if(chosen.includes(seg.symbol))continue;
+    let bonus=0;
+    if(!usedPlaces.has(seg.place))bonus+=0.15*(1+density*0.5);
+    if(!usedManners.has(seg.manner))bonus+=0.12*(1+density*0.5);
+    if(Math.random()<Math.min(seg.score+bonus,1)){
+      chosen.push(seg.symbol);usedPlaces.add(seg.place);usedManners.add(seg.manner);
+    }
+  }
+
+  // Fill if under target
+  for(const seg of scored){
+    if(chosen.length>=target)break;
+    if(!chosen.includes(seg.symbol))chosen.push(seg.symbol);
+  }
+
+  return enforceUniversals(chosen.slice(0,Math.max(target,chosen.length)));
+}
+
+// ================================================================
+// VOWEL GENERATION — MAXIMAL DISPERSION
+// ================================================================
+function generateVowelInventory(target,anchors,exoticism,harmony){
+  // Compute consonant-vowel bias
+  let fb=0,bb=0,ob=0,rb=0;
+  if(anchors.length){
+    anchors.forEach(a=>{const b=PLACE_V_BIAS[a]||{};fb+=b.front||0;bb+=b.back||0;ob+=b.open||0;rb+=b.round||0;});
+    fb/=anchors.length;bb/=anchors.length;ob/=anchors.length;rb/=anchors.length;
+  }
+
+  // Score each vowel
+  const scored=ALL_VOWELS_DATA.map(v=>{
+    const biasDiv=fb+bb+ob+(rb*.5)||1;
+    const biasScore=(fb*(1-v.x)+bb*v.x+ob*v.y+rb*.5*(v.r?1:0))/biasDiv;
+    // Typological frequency proxy: /i a u/ most common, mid vowels next
+    const corners=[[0,0],[1,0],[.65,1]]; // i, u, a positions
+    const typoFreq=1/(1+Math.min(...corners.map(([cx,cy])=>Math.sqrt((v.x-cx)**2+(v.y-cy)**2))));
+    const exoticScore=(1-typoFreq)*exoticism*(.5+Math.random()*.5);
+    const score=typoFreq*(1-exoticism*.5)+biasScore*.5+exoticScore;
+    return{...v,score,biasScore};
+  });
+
+  // Maximal dispersion: greedy, distance-weighted
+  scored.sort((a,b)=>b.score-a.score);
+  const chosen=[scored[0]];
+
+  while(chosen.length<target&&chosen.length<scored.length){
+    let bestRank=-1,bestV=null;
+    const unchosen=scored.filter(v=>!chosen.find(c=>c.s===v.s));
+    // Top-3 sampling
+    const ranked=unchosen.map(v=>{
+      const minD=Math.min(...chosen.map(c=>Math.sqrt((v.x-c.x)**2+(v.y-c.y)**2)));
+      const maxD=Math.sqrt(2);
+      const rank=(v.score/scored[0].score)*.4+(minD/maxD)*.6;
+      return{v,rank};
+    }).sort((a,b)=>b.rank-a.rank);
+    const topN=ranked.slice(0,Math.min(3,ranked.length));
+    chosen.push(topN[Math.floor(Math.random()*topN.length)].v);
+  }
+
+  let result=chosen.map(v=>v.s);
+
+  // Vowel harmony post-processing (improved: feature-based with neutral vowels)
+  if(harmony&&result.length>3){
+    const axis=bb>=.12?'back':'front'; // derived from consonant bias
+    document.getElementById('vHarmonyTag').style.display='inline';
+    document.getElementById('vHarmonyTag').textContent=` — ${axis}-harmony active`;
+    result=result.filter(vs=>{
+      const vd=ALL_VOWELS_DATA.find(v=>v.s===vs);
+      if(!vd)return true;
+      // Neutral vowels: central (0.3<x<0.7) always kept
+      if(vd.x>=.3&&vd.x<=.7)return true;
+      // Keep vowels that match the harmony axis
+      if(axis==='back')return vd.x>=.4;
+      else return vd.x<=.6;
+    });
+    // Ensure minimum 3 vowels
+    while(result.length<3){
+      const missing=ALL_VOWELS_DATA.find(v=>!result.includes(v.s));
+      if(missing)result.push(missing.s);else break;
+    }
+  }else{
+    document.getElementById('vHarmonyTag').style.display='none';
+  }
+
+  return result;
+}
+
+// ================================================================
+// INVENTORY UI
+// ================================================================
+let activeAnchors=['bilabial','alveolar','velar'];
+
+function initPlaceGrid(){
+  const grid=document.getElementById('placeGrid');
+  PP.forEach(p=>{
+    const btn=document.createElement('button');
+    btn.className='place-btn'+(activeAnchors.includes(p)?' on':'');
+    btn.textContent=p;
+    btn.onclick=()=>{
+      if(activeAnchors.includes(p))activeAnchors=activeAnchors.filter(a=>a!==p);
+      else activeAnchors.push(p);
+      btn.classList.toggle('on');
+      renderHeatmap();
+    };
+    grid.appendChild(btn);
+  });
+}
+
+function renderHeatmap(){
+  const wrap=document.getElementById('heatmapWrap');
+  let html='<table class="heatmap"><tr><th></th>';
+  PP.forEach(p=>html+=`<th style="${activeAnchors.includes(p)?'color:var(--gold)':''}">${p.slice(0,3)}</th>`);
+  html+='</tr>';
+  PP.forEach((a,i)=>{
+    const isA=activeAnchors.includes(a);
+    html+=`<tr><th style="${isA?'color:var(--gold)':''}">${a.slice(0,3)}</th>`;
+    PP.forEach((b,j)=>{
+      const v=CO_RAW[i][j];
+      const r=Math.round(v*255),g=Math.round(v*180),bl=Math.round(40+v*30);
+      const bg=`rgb(${Math.round(v*196*.4)},${Math.round(v*154*.4)},${Math.round(v*78*.4)})`;
+      const brd=isA&&activeAnchors.includes(b)?'2px solid var(--gold)':'';
+      html+=`<td style="background:${bg};${brd?'outline:'+brd:''}">${v<1?v.toFixed(1):''}</td>`;
+    });
+    html+='</tr>';
+  });
+  html+='</table>';
+  wrap.innerHTML=html;
+}
+
+function generateInventory(){
+  const cTarget=parseInt(document.getElementById('cCount').value);
+  const vTarget=parseInt(document.getElementById('vCount').value);
+  const density=parseInt(document.getElementById('densitySlider').value)/100;
+  const exoticism=parseInt(document.getElementById('exoticSlider').value)/100;
+  const harmony=document.getElementById('harmonyChk').checked;
+
+  currentC=generateConsonantInventory(cTarget,activeAnchors,density,exoticism);
+  currentV=generateVowelInventory(vTarget,activeAnchors,exoticism,harmony);
+
+  // Register all generated phonemes in distance engine if missing
+  currentC.forEach(s=>{if(!SON_MAP[s])SON_MAP[s]=guessSonority(s);});
+  currentV.forEach(s=>{SON_MAP[s]=10;});
+
+  renderInventory();
+}
+
+function renderInventory(){
+  const cInv=document.getElementById('cInv');
+  cInv.innerHTML=currentC.map(s=>`<div class="inv-ph c" title="${PH[s]?.place} ${PH[s]?.manner}">${s}</div>`).join('');
+  const vInv=document.getElementById('vInv');
+  vInv.innerHTML=currentV.map(s=>{
+    const vd=ALL_VOWELS_DATA.find(v=>v.s===s);
+    const cls=vd&&vd.r?'vr':'v';
+    return`<div class="inv-ph ${cls}" title="${vd?vd.n:''}">${s}</div>`;
+  }).join('');
+}
+
+// ================================================================
+// SONORITY MAP (extended for all IPA)
+// ================================================================
+const SON_MAP={"p":0,"t":0,"k":0,"c":0,"q":0,"ʈ":0,"ʔ":0,
+"b":1,"d":1,"ɡ":1,"ɟ":1,"ɢ":1,"ɖ":1,
+"tʃ":2,"ts":2,"dʒ":3,"dz":3,
+"ɸ":4,"f":4,"θ":4,"s":4,"ʃ":4,"ʂ":4,"ç":4,"x":4,"χ":4,"ħ":4,"h":4,
+"β":5,"v":5,"ð":5,"z":5,"ʒ":5,"ʐ":5,"ʝ":5,"ɣ":5,"ʁ":5,"ʕ":5,"ɦ":5,
+"m":6,"ɱ":6,"n":6,"ɳ":6,"ɲ":6,"ŋ":6,"ɴ":6,
+"l":7,"ɹ":7,"r":7,"ɾ":7,"ɭ":7,"ʎ":7,"ʟ":7,"ɻ":7,"ɽ":7,"ʀ":7,
+"j":8,"w":8};
+function guessSonority(s){
+  if(SON_MAP[s]!==undefined)return SON_MAP[s];
+  const ph=PH[s];if(!ph)return 5;
+  if(ph.manner==='stop')return ph.voiced?1:0;
+  if(ph.manner==='affricate')return ph.voiced?3:2;
+  if(ph.manner==='fricative')return ph.voiced?5:4;
+  if(ph.manner==='nasal')return 6;
+  if(ph.manner==='lateral'||ph.manner==='trill'||ph.manner==='tap')return 7;
+  if(ph.manner==='approximant')return 8;
+  return 5;
+}
+function son(s){if(SON_MAP[s]!==undefined)return SON_MAP[s];const g=guessSonority(s);SON_MAP[s]=g;return g;}
+
+// ================================================================
+// DISTANCE ENGINE (minimal)
+// ================================================================
+const CLOSE_M=[['stop','affricate'],['affricate','fricative'],['trill','tap'],['lateral','approximant'],['tap','approximant']];
+const MED_M=[['stop','fricative'],['nasal','stop'],['trill','lateral'],['fricative','lateral'],['approximant','vowel']];
+const CONT=new Set(['fricative','nasal','approximant','lateral','trill','tap','vowel']);
+function mannerDist(a,b){if(a===b)return 0;const k=[a,b].sort().join('|');if(CLOSE_M.some(p=>[...p].sort().join('|')===k))return 1;if(MED_M.some(p=>[...p].sort().join('|')===k))return 2;return 3;}
+function placeDist(a,b){const ia=PP.indexOf(a),ib=PP.indexOf(b);return(ia<0||ib<0)?3:Math.abs(ia-ib);}
+function phaseCost(sa,sb){const a=PH[sa],b=PH[sb];if(!a||!b)return 0;const id=sa===sb;const aC=CONT.has(a.manner),bC=CONT.has(b.manner);const aH=a.manner==='stop'||a.manner==='affricate',bH=b.manner==='stop'||b.manner==='affricate';if(id){if(aC)return-1.5;return(a.manner==='stop'?5:a.manner==='affricate'?4:3)+3.5;}let c=0;if(aH&&bH)c+=2.5;else if(aH&&bC)c+=1;else if(aC&&bH)c+=1.5;return c;}
+const _dc={};
+function dist(sa,sb){const k=sa+'→'+sb;if(_dc[k]!==undefined)return _dc[k];const a=PH[sa],b=PH[sb];if(!a||!b){_dc[k]=8;return 8;}const r=placeDist(a.place,b.place)*1.2+mannerDist(a.manner,b.manner)*1.5+(a.voiced===b.voiced?0:.8)+phaseCost(sa,sb);const d=Math.round(Math.max(0,r)*10)/10;_dc[k]=d;return d;}
+function base(s){if(PH[s])return s;if(s.length>0&&PH[s[0]])return s[0];return s;}
+
+// ================================================================
+// WEIGHTED PICK + BONUSES (from phonotactic generator)
+// ================================================================
+function pick(cands,prev,sm,bonus){
+  const T=.35,weights=cands.map(c=>{let w=1;if(prev!==null&&sm!==0){w=Math.exp(-sm*T*dist(base(prev),base(c)));}if(bonus&&bonus[c]!==undefined)w*=bonus[c];return Math.max(w,.001);});
+  const total=weights.reduce((s,w)=>s+w,0);let r=Math.random()*total;
+  for(let i=0;i<cands.length;i++){r-=weights[i];if(r<=0)return cands[i];}return cands[cands.length-1];
+}
+function onsetBonus(cands){const b={};cands.forEach(c=>{const s=son(c);b[c]=s<=1?2.5:s<=3?2:s<=5?1.8:s<=6?1.2:s<=7?.8:.5;});return b;}
+function onsetClusterBonus(cands,firstSon){const b={};cands.forEach(c=>{const s=son(c);b[c]=s<=firstSon?.01:s>=7?4:s-firstSon>=3?2:1;});return b;}
+function codaBonus(cands){const b={};cands.forEach(c=>{const s=son(c);b[c]=s>=8?.3:s>=6?2.5:s>=4?2:1.5;});return b;}
+function syllableContactBonus(cands,codaSon){const b={};cands.forEach(c=>{const s=son(c);const drop=codaSon-s;b[c]=drop>=4?4:drop>=2?3:drop>=1?2:drop===0?.5:.08;});return b;}
+function finalDevoicingBonus(cands){const b={};const VL=new Set(['p','t','k','c','q','ʈ','ʔ','tʃ','ts','ɸ','f','θ','s','ʃ','ʂ','ç','x','χ','ħ','h']);const SON_SET=new Set();Object.entries(SON_MAP).forEach(([s,v])=>{if(v>=6&&v<=7)SON_SET.add(s);});cands.forEach(c=>{b[c]=VL.has(c)?4:SON_SET.has(c)?2.5:.25;});return b;}
+function mergeBonuses(...dicts){const m={};const keys=new Set();dicts.forEach(d=>{if(d)Object.keys(d).forEach(k=>keys.add(k));});keys.forEach(k=>{let v=1;dicts.forEach(d=>{if(d&&d[k]!==undefined)v*=d[k];});m[k]=v;});return m;}
+
+// ================================================================
+// SYLLABLE BUILDER (uses current inventory)
+// ================================================================
+function buildSyl(C,V,sm,prev,prevCS,isFirst,isLast,endsCoda,clProb,devoice){
+  const ph=[];
+  let bonus=prevCS!==null?mergeBonuses(onsetBonus(C),syllableContactBonus(C,prevCS)):onsetBonus(C);
+  const oc=pick(C,prev,sm,bonus);ph.push(oc);
+  if(Math.random()<clProb&&son(oc)<=5){
+    const cl=C.filter(c=>son(c)>son(oc));
+    if(cl.length)ph.push(pick(cl,oc,sm,onsetClusterBonus(cl,son(oc))));
+  }
+  ph.push(pick(V,ph[ph.length-1],sm,null));
+  let codaSon=null,hasCoda=isLast?endsCoda:Math.random()<.25;
+  if(hasCoda){
+    const bns=[codaBonus(C)];if(isLast&&devoice)bns.push(finalDevoicingBonus(C));
+    const cc=pick(C,ph[ph.length-1],sm,mergeBonuses(...bns));ph.push(cc);codaSon=son(cc);
+  }
+  return{ph,last:ph[ph.length-1],codaSon};
+}
+
+function makeWord(C,V,sm,minS,maxS,clP,dev){
+  const nS=minS+Math.floor(Math.random()*(maxS-minS+1));
+  const dbl=Math.random()<.5;const aS=dbl?Math.max(2,nS):Math.max(1,nS);
+  const eC=Math.random()<(dbl?.025:.975);
+  const all=[];let prev=null,pcs=null;
+  for(let i=0;i<aS;i++){const r=buildSyl(C,V,sm,prev,pcs,i===0,i===aS-1,eC,clP,dev);all.push(...r.ph);prev=r.last;pcs=r.codaSon;}
+  return all;
+}
+
+// ================================================================
+// NAME GENERATION + RENDERING
+// ================================================================
+function heatCol(v,mx){const r=Math.min(v/mx,1);if(r<.5){const t=r*2;return`rgb(${46+174*t|0},${184-4*t|0},${160-100*t|0})`;}const t=(r-.5)*2;return`rgb(${220-8*t|0},${180-106*t|0},${60-14*t|0})`;}
+function sonCol(s){return s>=10?'var(--gold)':s>=8?'var(--grn)':s>=6?'var(--blue)':s>=4?'#c07840':'var(--red)';}
+
+function drawArcs(cv,ph,tr){
+  const ctx=cv.getContext('2d'),W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+  const n=ph.length;if(n<2)return;const sp=W/n;
+  for(let i=0;i<tr.length;i++){const d=tr[i],x1=sp*(i+.5),x2=sp*(i+1.5),mx=(x1+x2)/2,ah=(d/18)*(H-8);ctx.beginPath();ctx.moveTo(x1,H-3);ctx.quadraticCurveTo(mx,H-3-ah,x2,H-3);ctx.strokeStyle=heatCol(d,14);ctx.lineWidth=2;ctx.globalAlpha=.7;ctx.stroke();ctx.globalAlpha=1;}
+  for(let i=0;i<n;i++){const x=sp*(i+.5);ctx.beginPath();ctx.arc(x,H-3,2.5,0,Math.PI*2);ctx.fillStyle=son(ph[i])>=10?'rgba(196,154,78,.9)':'rgba(200,196,188,.55)';ctx.fill();}
+}
+
+function generateNames(){
+  if(!currentC.length||!currentV.length){generateInventory();}
+  const sm=parseInt(document.getElementById('smoothSlider').value)/100;
+  const count=parseInt(document.getElementById('nameCount').value);
+  const minS=parseInt(document.getElementById('minSyl').value);
+  const maxS=parseInt(document.getElementById('maxSyl').value);
+  const clP=parseFloat(document.getElementById('clusterSel').value);
+  const dev=document.getElementById('devoiceChk').checked;
+
+  const rd=document.getElementById('smRead');
+  if(sm<-.3){rd.textContent=`Harsh (${sm.toFixed(1)})`;rd.style.color='var(--red)';}
+  else if(sm>.3){rd.textContent=`Smooth (${sm.toFixed(1)})`;rd.style.color='var(--grn)';}
+  else{rd.textContent=`Neutral (${sm.toFixed(1)})`;rd.style.color='var(--dim)';}
+
+  const results=[];
+  for(let i=0;i<count;i++){
+    const ph=makeWord(currentC,currentV,sm,minS,maxS,clP,dev);
+    const tr=[];for(let j=0;j<ph.length-1;j++)tr.push(dist(base(ph[j]),base(ph[j+1])));
+    const tot=tr.reduce((s,d)=>s+d,0);
+    const sp=ph.map(p=>SPELL[p]||p).join('');
+    results.push({ph,tr,ipa:ph.join(''),spelling:sp,display:sp.charAt(0).toUpperCase()+sp.slice(1),total:Math.round(tot*10)/10,avg:tr.length?Math.round(tot/tr.length*10)/10:0});
+  }
+
+  const avgAll=results.reduce((s,r)=>s+r.avg,0)/results.length;
+  const totAll=results.reduce((s,r)=>s+r.total,0)/results.length;
+  document.getElementById('stats').innerHTML=`
+    <div class="st"><div class="v" style="color:${heatCol(avgAll,14)}">${avgAll.toFixed(1)}</div><div class="l">Avg transition</div></div>
+    <div class="st"><div class="v">${totAll.toFixed(0)}</div><div class="l">Avg total</div></div>
+    <div class="st"><div class="v">${currentC.length}C ${currentV.length}V</div><div class="l">Inventory</div></div>
+    <div class="st"><div class="v">${dev?'On':'Off'}</div><div class="l">Devoicing</div></div>`;
+
+  const area=document.getElementById('namesArea');area.innerHTML='';
+  results.forEach((r,idx)=>{
+    const card=document.createElement('div');card.className='name-card';
+    const cid='cv'+idx;
+    card.innerHTML=`<div><div class="nc-name">${r.display}</div><div class="nc-ipa">/${r.ipa}/</div></div><div class="nc-arc"><canvas id="${cid}" height="44"></canvas></div><div class="nc-son" id="sn${idx}"></div><div class="nc-score" style="color:${heatCol(r.avg,14)}">${r.avg}</div>`;
+    card.onclick=()=>{navigator.clipboard?.writeText(r.display);card.style.borderColor='var(--gold)';setTimeout(()=>card.style.borderColor='',500);};
+    area.appendChild(card);
+    requestAnimationFrame(()=>{
+      const cv=document.getElementById(cid);if(cv){cv.width=cv.parentElement.offsetWidth*2;cv.height=88;cv.style.width='100%';cv.style.height='44px';drawArcs(cv,r.ph,r.tr);}
+      const sn=document.getElementById('sn'+idx);if(sn){sn.innerHTML='';r.ph.forEach(p=>{const b=document.createElement('div');b.className='bar';b.style.height=(son(p)/10*38+2)+'px';b.style.background=sonCol(son(p));b.title=p+' ('+son(p)+')';sn.appendChild(b);});}
+    });
+  });
+}
+
+// ================================================================
+// INIT
+// ================================================================
+initPlaceGrid();
+renderHeatmap();
+generateInventory();
+generateNames();
+document.getElementById('smoothSlider').addEventListener('input',generateNames);
+document.getElementById('devoiceChk').addEventListener('change',generateNames);
+</script>
+</body>
+</html>
