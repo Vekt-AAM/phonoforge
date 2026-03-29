@@ -52,10 +52,19 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 
 /* Inventory display */
 .inv-grid{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
-.inv-ph{background:var(--bg);border:1px solid var(--brd);border-radius:4px;padding:4px 10px;font-family:'Overpass Mono',monospace;font-size:.8rem;transition:all .2s}
+.inv-ph{background:var(--bg);border:1px solid var(--brd);border-radius:4px;padding:4px 10px;font-family:'Overpass Mono',monospace;font-size:.8rem;transition:all .2s;cursor:pointer;user-select:none}
 .inv-ph.c{border-color:rgba(72,152,200,.3);color:var(--blue)}
 .inv-ph.v{border-color:rgba(196,154,78,.3);color:var(--gold)}
 .inv-ph.vr{border-color:rgba(192,96,136,.3);color:var(--pink)}
+.inv-ph.removed{opacity:.3;text-decoration:line-through}
+.add-ph-row{display:flex;align-items:center;gap:6px;margin-top:8px}
+.add-ph-input{background:var(--bg);border:1px solid var(--brd);color:var(--tx);padding:4px 8px;border-radius:4px;font-family:'Overpass Mono',monospace;font-size:.78rem;width:72px;outline:none}
+.add-ph-input:focus{border-color:var(--gold)}
+.add-ph-err{font-family:'Overpass Mono',monospace;font-size:.6rem;color:var(--red)}
+.lang-row{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.lang-select{background:var(--bg);border:1px solid var(--brd);color:var(--tx);padding:5px 10px;border-radius:4px;font-family:'Overpass Mono',monospace;font-size:.7rem}
+.speaker-btn{background:none;border:none;cursor:pointer;font-size:.9rem;padding:2px 4px;opacity:.55;transition:opacity .15s;line-height:1}
+.speaker-btn:hover{opacity:1}
 
 /* Heatmap */
 .heatmap-wrap{overflow-x:auto;margin-top:8px}
@@ -103,6 +112,17 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 <div class="panel">
   <h2>Phoneme Inventory <span class="badge">Phase 1</span></h2>
   <p class="lbl" style="margin-bottom:10px">Select anchor places of articulation — the co-occurrence matrix fills in the rest</p>
+  <div class="lang-row">
+    <span class="lbl">Load language</span>
+    <select class="lang-select" id="langSelect" onchange="loadLanguageInventory(this.value)">
+      <option value="">— custom —</option>
+      <option>English</option><option>Arabic</option><option>Japanese</option>
+      <option>Mandarin</option><option>Russian</option><option>Finnish</option>
+      <option>Hawaiian</option><option>Swahili</option><option>Hindi</option>
+      <option>Turkish</option><option>Georgian</option><option>Quechua</option>
+      <option>Yoruba</option><option>Welsh</option><option>Navajo</option>
+    </select>
+  </div>
   <div class="place-grid" id="placeGrid"></div>
 
   <div class="g2">
@@ -214,8 +234,63 @@ const ALL_VOWELS_DATA=[
 ];
 ALL_VOWELS_DATA.forEach(v=>{PH[v.s]={symbol:v.s,place:v.x<.35?'palatal':v.x>.65?'velar':'velar',manner:'vowel',voiced:true,vowel:true,vx:v.x,vy:v.y,rounded:v.r};});
 
-// Spelling map
-const SPELL={"p":"p","b":"b","t":"t","d":"d","k":"k","ɡ":"g","q":"q","ʔ":"'","tʃ":"ch","dʒ":"j","ts":"ts","dz":"dz","ɸ":"ph","β":"bh","f":"f","v":"v","θ":"th","ð":"dh","s":"s","z":"z","ʃ":"sh","ʒ":"zh","ʂ":"sr","ʐ":"zr","ç":"ch","ʝ":"jh","x":"kh","ɣ":"gh","χ":"kh","ʁ":"rh","ħ":"hh","ʕ":"aa","h":"h","ɦ":"hh","m":"m","ɱ":"m","n":"n","ɳ":"n","ɲ":"ny","ŋ":"ng","ɴ":"ng","r":"r","ʀ":"r","ɾ":"r","ɽ":"r","l":"l","ɭ":"l","ʎ":"ly","ʟ":"l","ɹ":"r","ɻ":"r","j":"y","w":"w","c":"ky","ɟ":"gy","ʈ":"t","ɖ":"d","ɢ":"g","i":"ee","y":"ü","ɨ":"i","ʉ":"u","ɯ":"eu","u":"oo","ɪ":"i","ʊ":"u","e":"ay","ø":"ö","ə":"a","o":"oh","ɛ":"e","œ":"ö","ʌ":"u","ɔ":"o","æ":"a","a":"a","ɑ":"a","ɒ":"o"};
+// Improved context-sensitive transliteration
+const _CM={"p":"p","b":"b","t":"t","d":"d","k":"k","ɡ":"g","q":"q","ʔ":"'","ʈ":"t","ɖ":"d","c":"k","ɟ":"g","ɢ":"gh",
+"tʃ":"ch","dʒ":"j","ts":"tz","dz":"dz",
+"ɸ":"ph","β":"v","f":"f","v":"v","θ":"th","ð":"dh","s":"s","z":"z",
+"ʃ":"sh","ʒ":"zh","ʂ":"sr","ʐ":"zr","ç":"hy","ʝ":"y","x":"kh","ɣ":"gh",
+"χ":"qh","ʁ":"rh","ħ":"hh","ʕ":"'a","h":"h","ɦ":"h",
+"m":"m","ɱ":"m","n":"n","ɳ":"n","ɲ":"ny","ŋ":"ng","ɴ":"ng",
+"r":"r","ʀ":"rr","ɾ":"r","ɽ":"r","l":"l","ɭ":"lh","ʎ":"ly","ʟ":"l","ɹ":"r","ɻ":"r",
+"j":"y","w":"w"};
+const _VM={"i":"i","y":"yu","ɨ":"i","ʉ":"u","ɯ":"u","u":"u",
+"ɪ":"i","ʊ":"u","e":"e","ø":"oe","ə":"e","o":"o",
+"ɛ":"e","œ":"oe","ʌ":"a","ɔ":"o","æ":"a","a":"a","ɑ":"a","ɒ":"o"};
+
+function spellPhones(phones){
+  const parts=[];
+  for(let i=0;i<phones.length;i++){
+    const p=phones[i];
+    const nxt=phones[i+1];
+    const isV=_VM[p]!==undefined;
+    if(!isV){
+      // j + vowel merge: j+a→ya, etc.
+      if(p==='j'&&nxt&&_VM[nxt]!==undefined){
+        const v=_VM[nxt];
+        // prefix 'y' unless vowel already starts with y
+        parts.push('y'+v);i++;continue;
+      }
+      const sp=_CM[p]||p;
+      // Merge adjacent identical consonant output
+      if(parts.length&&parts[parts.length-1]===sp&&sp!=="'"&&sp!=='y'){continue;}
+      parts.push(sp);
+    }else{
+      parts.push(_VM[p]);
+    }
+  }
+  return parts.join('');
+}
+
+// ================================================================
+// LANGUAGE PRESETS (accurate IPA inventories)
+// ================================================================
+const LANG_INVENTORIES={
+  "English":{c:["p","b","t","d","k","ɡ","f","v","θ","ð","s","z","ʃ","ʒ","h","tʃ","dʒ","m","n","ŋ","l","r","w","j"],v:["i","ɪ","e","ɛ","æ","ə","ʌ","ɑ","ɔ","ʊ","u"]},
+  "Arabic":{c:["b","t","d","k","q","ʔ","f","θ","ð","s","z","ʃ","x","ɣ","ħ","ʕ","h","m","n","r","l","w","j"],v:["a","i","u"]},
+  "Japanese":{c:["p","b","t","d","k","ɡ","s","z","ʃ","tʃ","dʒ","h","m","n","ɾ","j","w"],v:["a","i","ɯ","e","o"]},
+  "Mandarin":{c:["p","b","t","d","k","ɡ","tʃ","ts","s","ʃ","x","f","m","n","ŋ","l","r","w","j"],v:["a","o","e","i","u","y","ɨ"]},
+  "Russian":{c:["p","b","t","d","k","ɡ","f","v","s","z","ʃ","ʒ","x","tʃ","ts","m","n","l","r","j"],v:["a","e","i","o","u","ɨ"]},
+  "Finnish":{c:["p","t","k","s","h","m","n","ŋ","l","r","j","v"],v:["a","e","i","o","u","y","ø","æ"]},
+  "Hawaiian":{c:["p","k","ʔ","h","m","n","l","w"],v:["a","e","i","o","u"]},
+  "Swahili":{c:["p","b","t","d","k","ɡ","f","v","s","z","ʃ","x","h","tʃ","dʒ","m","n","ɲ","ŋ","l","r","w","j"],v:["a","e","i","o","u"]},
+  "Hindi":{c:["p","b","t","d","ʈ","ɖ","k","ɡ","tʃ","dʒ","f","v","s","z","ʃ","h","m","n","ɳ","ɲ","ŋ","l","ɽ","r","j","w"],v:["a","ə","i","u","e","o","æ","ɔ"]},
+  "Turkish":{c:["p","b","t","d","k","ɡ","tʃ","dʒ","f","v","s","z","ʃ","ʒ","x","h","m","n","l","r","j"],v:["a","e","i","ɯ","o","ø","u","y"]},
+  "Georgian":{c:["p","b","t","d","k","ɡ","q","tʃ","dʒ","ts","dz","f","v","s","z","ʃ","ʒ","x","ɣ","h","m","n","l","r","j","w"],v:["a","e","i","o","u"]},
+  "Quechua":{c:["p","t","k","q","ʔ","tʃ","s","ʃ","x","χ","h","m","n","ɲ","ŋ","l","ʎ","r","w","j"],v:["a","i","u"]},
+  "Yoruba":{c:["p","b","t","d","k","ɡ","f","v","s","ʃ","h","tʃ","dʒ","m","n","l","r","j","w"],v:["a","e","ɛ","i","o","ɔ","u"]},
+  "Welsh":{c:["p","b","t","d","k","ɡ","tʃ","f","v","θ","ð","s","ʃ","x","h","m","n","ŋ","l","r","j","w"],v:["a","e","ɛ","i","o","ɔ","u","ɨ"]},
+  "Navajo":{c:["p","t","k","ʔ","tʃ","ts","s","ʃ","x","h","m","n","l","j","w"],v:["a","e","i","o"]},
+};
 
 // ================================================================
 // CO-OCCURRENCE MATRIX (approximated from PHOIBLE)
@@ -309,6 +384,8 @@ function enforceUniversals(inv){
 // CONSONANT INVENTORY GENERATION
 // ================================================================
 let currentC=[], currentV=[];
+let customC=[], customV=[];
+let removedC=new Set(), removedV=new Set();
 
 function generateConsonantInventory(target,anchors,density,exoticism){
   // Compute place weights from co-occurrence
@@ -486,6 +563,8 @@ function generateInventory(){
 
   currentC=generateConsonantInventory(cTarget,activeAnchors,density,exoticism);
   currentV=generateVowelInventory(vTarget,activeAnchors,exoticism,harmony);
+  customC=[];customV=[];removedC=new Set();removedV=new Set();
+  document.getElementById('langSelect').value='';
 
   // Register all generated phonemes in distance engine if missing
   currentC.forEach(s=>{if(!SON_MAP[s])SON_MAP[s]=guessSonority(s);});
@@ -495,14 +574,76 @@ function generateInventory(){
 }
 
 function renderInventory(){
+  // Clean up old add-rows from previous renders
+  document.querySelectorAll('.add-ph-row').forEach(el=>el.remove());
+  // Render consonants
   const cInv=document.getElementById('cInv');
-  cInv.innerHTML=currentC.map(s=>`<div class="inv-ph c" title="${PH[s]?.place} ${PH[s]?.manner}">${s}</div>`).join('');
+  cInv.innerHTML='';
+  const allC=[...new Set([...currentC,...customC])];
+  allC.forEach(s=>{
+    const el=document.createElement('div');
+    const removed=removedC.has(s);
+    el.className='inv-ph c'+(removed?' removed':'');
+    el.title=(removed?'Click to re-add — ':'Click to remove — ')+(PH[s]?.place||'')+' '+(PH[s]?.manner||'');
+    el.textContent=s;
+    el.onclick=()=>{if(removedC.has(s)){removedC.delete(s);}else{removedC.add(s);}renderInventory();};
+    cInv.appendChild(el);
+  });
+  // Add consonant input row
+  const cadd=document.createElement('div');cadd.className='add-ph-row';
+  const cinp=document.createElement('input');cinp.type='text';cinp.className='add-ph-input';cinp.placeholder='+ IPA';cinp.maxLength=4;
+  const cerr=document.createElement('span');cerr.className='add-ph-err';
+  const cadd_fn=()=>{
+    const v=cinp.value.trim();if(!v)return;
+    if(!PH[v]||PH[v].vowel){cerr.textContent='not found';setTimeout(()=>cerr.textContent='',1800);cinp.value='';return;}
+    if(!currentC.includes(v)&&!customC.includes(v)){customC.push(v);removedC.delete(v);}
+    else{removedC.delete(v);}
+    cinp.value='';cerr.textContent='';renderInventory();
+  };
+  cinp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();cadd_fn();}});
+  cadd.appendChild(cinp);cadd.appendChild(cerr);cInv.after(cadd);
+
+  // Render vowels
   const vInv=document.getElementById('vInv');
-  vInv.innerHTML=currentV.map(s=>{
+  vInv.innerHTML='';
+  const allV=[...new Set([...currentV,...customV])];
+  allV.forEach(s=>{
     const vd=ALL_VOWELS_DATA.find(v=>v.s===s);
     const cls=vd&&vd.r?'vr':'v';
-    return`<div class="inv-ph ${cls}" title="${vd?vd.n:''}">${s}</div>`;
-  }).join('');
+    const removed=removedV.has(s);
+    const el=document.createElement('div');
+    el.className=`inv-ph ${cls}`+(removed?' removed':'');
+    el.title=(removed?'Click to re-add — ':'Click to remove — ')+(vd?vd.n:'');
+    el.textContent=s;
+    el.onclick=()=>{if(removedV.has(s)){removedV.delete(s);}else{removedV.add(s);}renderInventory();};
+    vInv.appendChild(el);
+  });
+  // Add vowel input row
+  const vadd=document.createElement('div');vadd.className='add-ph-row';
+  const vinp=document.createElement('input');vinp.type='text';vinp.className='add-ph-input';vinp.placeholder='+ IPA';vinp.maxLength=4;
+  const verr=document.createElement('span');verr.className='add-ph-err';
+  const vadd_fn=()=>{
+    const v=vinp.value.trim();if(!v)return;
+    if(!PH[v]||!PH[v].vowel){verr.textContent='not found';setTimeout(()=>verr.textContent='',1800);vinp.value='';return;}
+    if(!currentV.includes(v)&&!customV.includes(v)){customV.push(v);removedV.delete(v);}
+    else{removedV.delete(v);}
+    vinp.value='';verr.textContent='';renderInventory();
+  };
+  vinp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();vadd_fn();}});
+  vadd.appendChild(vinp);vadd.appendChild(verr);vInv.after(vadd);
+}
+
+function loadLanguageInventory(lang){
+  if(!lang){return;}
+  const data=LANG_INVENTORIES[lang];if(!data)return;
+  // Filter to phonemes in PH database
+  currentC=data.c.filter(s=>PH[s]&&!PH[s].vowel);
+  currentV=data.v.filter(s=>PH[s]&&PH[s].vowel);
+  customC=[];customV=[];removedC=new Set();removedV=new Set();
+  currentC.forEach(s=>{if(SON_MAP[s]===undefined)SON_MAP[s]=guessSonority(s);});
+  currentV.forEach(s=>{SON_MAP[s]=10;});
+  document.getElementById('vHarmonyTag').style.display='none';
+  renderInventory();
 }
 
 // ================================================================
@@ -607,6 +748,10 @@ function generateNames(){
   const maxS=parseInt(document.getElementById('maxSyl').value);
   const clP=parseFloat(document.getElementById('clusterSel').value);
   const dev=document.getElementById('devoiceChk').checked;
+  // Active inventories — exclude removed, include custom
+  const C=[...new Set([...currentC,...customC])].filter(s=>!removedC.has(s));
+  const V=[...new Set([...currentV,...customV])].filter(s=>!removedV.has(s));
+  if(!C.length||!V.length){alert('Inventory too small — re-add some phonemes.');return;}
 
   const rd=document.getElementById('smRead');
   if(sm<-.3){rd.textContent=`Harsh (${sm.toFixed(1)})`;rd.style.color='var(--red)';}
@@ -615,10 +760,10 @@ function generateNames(){
 
   const results=[];
   for(let i=0;i<count;i++){
-    const ph=makeWord(currentC,currentV,sm,minS,maxS,clP,dev);
+    const ph=makeWord(C,V,sm,minS,maxS,clP,dev);
     const tr=[];for(let j=0;j<ph.length-1;j++)tr.push(dist(base(ph[j]),base(ph[j+1])));
     const tot=tr.reduce((s,d)=>s+d,0);
-    const sp=ph.map(p=>SPELL[p]||p).join('');
+    const sp=spellPhones(ph);
     results.push({ph,tr,ipa:ph.join(''),spelling:sp,display:sp.charAt(0).toUpperCase()+sp.slice(1),total:Math.round(tot*10)/10,avg:tr.length?Math.round(tot/tr.length*10)/10:0});
   }
 
@@ -627,21 +772,61 @@ function generateNames(){
   document.getElementById('stats').innerHTML=`
     <div class="st"><div class="v" style="color:${heatCol(avgAll,14)}">${avgAll.toFixed(1)}</div><div class="l">Avg transition</div></div>
     <div class="st"><div class="v">${totAll.toFixed(0)}</div><div class="l">Avg total</div></div>
-    <div class="st"><div class="v">${currentC.length}C ${currentV.length}V</div><div class="l">Inventory</div></div>
+    <div class="st"><div class="v">${C.length}C ${V.length}V</div><div class="l">Inventory</div></div>
     <div class="st"><div class="v">${dev?'On':'Off'}</div><div class="l">Devoicing</div></div>`;
+
+  // Store results for speaker access
+  window._nameResults=results;
 
   const area=document.getElementById('namesArea');area.innerHTML='';
   results.forEach((r,idx)=>{
     const card=document.createElement('div');card.className='name-card';
     const cid='cv'+idx;
-    card.innerHTML=`<div><div class="nc-name">${r.display}</div><div class="nc-ipa">/${r.ipa}/</div></div><div class="nc-arc"><canvas id="${cid}" height="44"></canvas></div><div class="nc-son" id="sn${idx}"></div><div class="nc-score" style="color:${heatCol(r.avg,14)}">${r.avg}</div>`;
+    card.innerHTML=`<div><div class="nc-name">${r.display}</div><div style="display:flex;align-items:center;gap:5px"><span class="nc-ipa">/${r.ipa}/</span><button class="speaker-btn" title="Pronounce">🔊</button></div></div><div class="nc-arc"><canvas id="${cid}" height="44"></canvas></div><div class="nc-son" id="sn${idx}"></div><div class="nc-score" style="color:${heatCol(r.avg,14)}">${r.avg}</div>`;
     card.onclick=()=>{navigator.clipboard?.writeText(r.display);card.style.borderColor='var(--gold)';setTimeout(()=>card.style.borderColor='',500);};
+    card.querySelector('.speaker-btn').addEventListener('click',e=>{e.stopPropagation();speakName(r.ph);});
     area.appendChild(card);
     requestAnimationFrame(()=>{
       const cv=document.getElementById(cid);if(cv){cv.width=cv.parentElement.offsetWidth*2;cv.height=88;cv.style.width='100%';cv.style.height='44px';drawArcs(cv,r.ph,r.tr);}
       const sn=document.getElementById('sn'+idx);if(sn){sn.innerHTML='';r.ph.forEach(p=>{const b=document.createElement('div');b.className='bar';b.style.height=(son(p)/10*38+2)+'px';b.style.background=sonCol(son(p));b.title=p+' ('+son(p)+')';sn.appendChild(b);});}
     });
   });
+}
+
+// ================================================================
+// WEB SPEECH API — IPA → PHONETIC APPROXIMATION
+// ================================================================
+const _SPEECH_C={"p":"p","b":"b","t":"t","d":"d","k":"k","ɡ":"g","q":"k","ʔ":"","ʈ":"t","ɖ":"d","c":"k","ɟ":"g","ɢ":"g",
+"tʃ":"ch","dʒ":"j","ts":"ts","dz":"dz",
+"ɸ":"f","β":"v","f":"f","v":"v","θ":"th","ð":"th","s":"s","z":"z",
+"ʃ":"sh","ʒ":"zh","ʂ":"sh","ʐ":"zh","ç":"sh","ʝ":"y","x":"kh","ɣ":"g",
+"χ":"kh","ʁ":"r","ħ":"h","ʕ":"ah","h":"h","ɦ":"h",
+"m":"m","ɱ":"m","n":"n","ɳ":"n","ɲ":"ny","ŋ":"ng","ɴ":"ng",
+"r":"r","ʀ":"r","ɾ":"r","ɽ":"r","l":"l","ɭ":"l","ʎ":"ly","ʟ":"l","ɹ":"r","ɻ":"r",
+"j":"y","w":"w"};
+const _SPEECH_V={"i":"ee","y":"yoo","ɨ":"ih","ʉ":"oo","ɯ":"uh","u":"oo",
+"ɪ":"ih","ʊ":"oo","e":"ay","ø":"ur","ə":"uh","o":"oh",
+"ɛ":"eh","œ":"ur","ʌ":"uh","ɔ":"aw","æ":"ah","a":"ah","ɑ":"ah","ɒ":"aw"};
+
+function ipaToSpeech(phones){
+  const parts=[];
+  for(let i=0;i<phones.length;i++){
+    const p=phones[i];
+    const nxt=phones[i+1];
+    if(_SPEECH_V[p]!==undefined){parts.push(_SPEECH_V[p]);continue;}
+    if(p==='j'&&nxt&&_SPEECH_V[nxt]!==undefined){parts.push('y'+_SPEECH_V[nxt]);i++;continue;}
+    parts.push(_SPEECH_C[p]||p);
+  }
+  return parts.join('');
+}
+
+function speakName(phones){
+  if(!window.speechSynthesis)return;
+  window.speechSynthesis.cancel();
+  const text=ipaToSpeech(phones);
+  const utt=new SpeechSynthesisUtterance(text);
+  utt.rate=0.8;utt.pitch=1.0;
+  window.speechSynthesis.speak(utt);
 }
 
 // ================================================================
